@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Redefinir Senha - Supabase Auth</title>
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        supabase: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            500: '#22c55e',
+                            600: '#16a34a',
+                            700: '#15803d',
+                            brand: '#3ecf8e',
+                            dark: '#1e1e1e',
+                            card: '#121212',
+                            border: '#2a2a2a'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Google Fonts Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Supabase JS Client library -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        .bg-grid-pattern {
+            background-image: radial-gradient(rgba(62, 207, 142, 0.12) 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+
+        .glow-effect {
+            box-shadow: 0 0 50px -10px rgba(62, 207, 142, 0.2);
+        }
+    </style>
+</head>
+
+<body class="bg-zinc-950 text-zinc-100 min-h-full flex flex-col justify-between relative overflow-x-hidden bg-grid-pattern antialiased">
+
+    <!-- Main Content Area -->
+    <main class="flex-grow flex items-center justify-center p-4 sm:p-6 my-auto">
+        <div class="w-full max-w-md my-8">
+
+            <!-- Card Container -->
+            <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-6 sm:p-8 glow-effect backdrop-blur-xl relative overflow-hidden transition-all duration-300">
+                
+                <!-- Decorative Top Accent -->
+                <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-600"></div>
+
+                <!-- Step 1: Form View -->
+                <div id="view-form" class="space-y-6">
+                    <div class="text-center space-y-2">
+                        <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 mb-2">
+                            <i class="fa-solid fa-key text-xl"></i>
+                        </div>
+                        <h1 class="text-2xl font-bold text-white tracking-tight">Redefinir sua senha</h1>
+                        <p class="text-xs sm:text-sm text-zinc-400">
+                            Digite sua nova senha abaixo para atualizar sua conta.
+                        </p>
+                    </div>
+
+                    <!-- Global Alert Container -->
+                    <div id="alert-container" class="hidden p-3.5 rounded-xl text-xs sm:text-sm flex items-start gap-2.5 transition-all">
+                        <i id="alert-icon" class="fa-solid fa-circle-exclamation text-base mt-0.5"></i>
+                        <span id="alert-message" class="flex-1"></span>
+                    </div>
+
+                    <form id="reset-password-form" onsubmit="handlePasswordReset(event)" class="space-y-5" novalidate>
+                        
+                        <!-- New Password Field -->
+                        <div class="space-y-1.5">
+                            <label for="new-password" class="block text-xs font-medium text-zinc-300">
+                                Nova Senha
+                            </label>
+                            <div class="relative">
+                                <input 
+                                    type="password" 
+                                    id="new-password" 
+                                    required 
+                                    placeholder="Mínimo 6 dígitos"
+                                    oninput="checkPasswordStrength()"
+                                    class="w-full px-3.5 py-2.5 bg-zinc-950/80 border border-zinc-800 rounded-xl text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all pr-10"
+                                >
+                                <button 
+                                    type="button" 
+                                    onclick="togglePasswordVisibility('new-password', 'eye-icon-1')" 
+                                    class="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 transition-colors p-1"
+                                >
+                                    <i id="eye-icon-1" class="fa-regular fa-eye"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Password Strength Indicator -->
+                        <div class="space-y-2 p-3 bg-zinc-950/50 rounded-xl border border-zinc-800/80">
+                            <div class="flex justify-between items-center text-xs">
+                                <span class="text-zinc-400">Status da senha:</span>
+                                <span id="strength-label" class="font-medium text-zinc-500">Mínimo 6 caracteres</span>
+                            </div>
+                            
+                            <!-- Strength Meter Bar -->
+                            <div class="h-1.5 w-full bg-zinc-800 rounded-full overflow-hidden flex gap-1">
+                                <div id="bar-1" class="h-full w-full bg-zinc-800 transition-all duration-300"></div>
+                            </div>
+
+                            <!-- Requirements Checklist -->
+                            <div class="pt-1 text-[11px]">
+                                <div id="req-length" class="flex items-center gap-1.5 text-zinc-500 transition-colors">
+                                    <i class="fa-solid fa-circle-xmark text-[10px]"></i>
+                                    <span>Pelo menos 6 dígitos</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Confirm Password Field -->
+                        <div class="space-y-1.5">
+                            <label for="confirm-password" class="block text-xs font-medium text-zinc-300">
+                                Confirmar Nova Senha
+                            </label>
+                            <div class="relative">
+                                <input 
+                                    type="password" 
+                                    id="confirm-password" 
+                                    required 
+                                    placeholder="••••••••••••"
+                                    oninput="validateMatch()"
+                                    class="w-full px-3.5 py-2.5 bg-zinc-950/80 border border-zinc-800 rounded-xl text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all pr-10"
+                                >
+                                <button 
+                                    type="button" 
+                                    onclick="togglePasswordVisibility('confirm-password', 'eye-icon-2')" 
+                                    class="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 transition-colors p-1"
+                                >
+                                    <i id="eye-icon-2" class="fa-regular fa-eye"></i>
+                                </button>
+                            </div>
+                            <p id="match-error" class="hidden text-xs text-red-400 mt-1 flex items-center gap-1">
+                                <i class="fa-solid fa-triangle-exclamation text-[10px]"></i>
+                                As senhas não coincidem
+                            </p>
+                        </div>
+
+                        <!-- Submit Button -->
+                        <button 
+                            type="submit" 
+                            id="btn-submit"
+                            class="w-full py-3 px-4 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold rounded-xl shadow-lg shadow-emerald-500/20 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            <span id="btn-submit-text">Atualizar Senha</span>
+                            <i id="btn-submit-spinner" class="hidden fa-solid fa-spinner animate-spin"></i>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Step 2: Success State View -->
+                <div id="view-success" class="hidden text-center space-y-6 py-4">
+                    <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 scale-110">
+                        <i class="fa-solid fa-check text-2xl"></i>
+                    </div>
+
+                    <div class="space-y-2">
+                        <h2 class="text-2xl font-bold text-white tracking-tight">Senha alterada com sucesso!</h2>
+                        <p class="text-xs sm:text-sm text-zinc-400 max-w-xs mx-auto">
+                            Sua senha foi redefinida no Supabase. Você já pode fazer login na plataforma utilizando a nova credencial.
+                        </p>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Footer Info -->
+            <p class="text-center text-xs text-zinc-500 mt-6">
+                Desenvolvido com <i class="fa-solid fa-heart text-emerald-500/80"></i> para integrar com <span class="text-zinc-400 font-medium">Supabase Auth</span>.
+            </p>
+        </div>
+    </main>
+
+    <!-- JavaScript Application Logic -->
+    <script>
+        // Supabase Project Credentials
+        const SUPABASE_URL = "https://panxfescmzjdltthreqy.supabase.co";
+        const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBhbnhmZXNjbXpqZGx0dGhyZXF5Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc2NzA1MDk0MywiZXhwIjoyMDgyNjI2OTQzfQ.PDdOUl3MWnvtF2zwg3Z_1Q_x7xMV1BND9TEm0lhRAvU";
+
+        let supabaseClient = null;
+
+        // Initialize Application on DOM Ready
+        window.addEventListener('DOMContentLoaded', async () => {
+            initSupabaseClient(SUPABASE_URL, SUPABASE_KEY);
+            checkUrlForSupabaseToken();
+        });
+
+        // Initialize Supabase JS Client
+        function initSupabaseClient(url, key) {
+            try {
+                if (window.supabase) {
+                    supabaseClient = window.supabase.createClient(url, key);
+                    
+                    // Listen to auth state events (e.g. PASSWORD_RECOVERY)
+                    supabaseClient.auth.onAuthStateChange((event, session) => {
+                        console.log('Evento Auth Supabase:', event);
+                        if (event === 'PASSWORD_RECOVERY') {
+                            showAlert('Token de recuperação validado! Digite sua nova senha abaixo.', 'success');
+                        }
+                    });
+                }
+            } catch (err) {
+                console.error('Erro ao inicializar Supabase:', err);
+                showAlert('Erro ao conectar com o Supabase.', 'error');
+            }
+        }
+
+        // Check URL for recovery token or code
+        function checkUrlForSupabaseToken() {
+            const hash = window.location.hash;
+            const query = window.location.search;
+
+            const isRecoveryHash = hash.includes('type=recovery') || hash.includes('access_token=');
+            const isRecoveryCode = query.includes('code=');
+
+            if (!isRecoveryHash && !isRecoveryCode) {
+                showAlert('Acesse esta página através do link enviado para seu e-mail.', 'info');
+            }
+        }
+
+        // Toggle Password Visibility
+        function togglePasswordVisibility(inputId, iconId) {
+            const input = document.getElementById(inputId);
+            const icon = document.getElementById(iconId);
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.className = 'fa-regular fa-eye-slash';
+            } else {
+                input.type = 'password';
+                icon.className = 'fa-regular fa-eye';
+            }
+        }
+
+        // Password Strength Logic (Requires 6+ characters)
+        function checkPasswordStrength() {
+            const password = document.getElementById('new-password').value;
+            const hasLength = password.length >= 6;
+
+            updateReq('req-length', hasLength);
+
+            const bar = document.getElementById('bar-1');
+            const label = document.getElementById('strength-label');
+
+            if (hasLength) {
+                bar.className = 'h-full w-full bg-emerald-500 transition-all duration-300';
+                label.innerText = 'Senha Válida';
+                label.className = 'font-medium text-emerald-400';
+            } else {
+                bar.className = 'h-full w-full bg-zinc-800 transition-all duration-300';
+                label.innerText = 'Mínimo 6 caracteres';
+                label.className = 'font-medium text-zinc-500';
+            }
+
+            validateMatch();
+            return hasLength;
+        }
+
+        function updateReq(id, valid) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            const icon = el.querySelector('i');
+            if (valid) {
+                el.className = 'flex items-center gap-1.5 text-emerald-400 transition-colors';
+                icon.className = 'fa-solid fa-circle-check text-[10px]';
+            } else {
+                el.className = 'flex items-center gap-1.5 text-zinc-500 transition-colors';
+                icon.className = 'fa-solid fa-circle-xmark text-[10px]';
+            }
+        }
+
+        // Validate Password Match
+        function validateMatch() {
+            const password = document.getElementById('new-password').value;
+            const confirm = document.getElementById('confirm-password').value;
+            const matchError = document.getElementById('match-error');
+
+            if (confirm.length > 0 && password !== confirm) {
+                matchError.classList.remove('hidden');
+                return false;
+            } else {
+                matchError.classList.add('hidden');
+                return true;
+            }
+        }
+
+        // Form Submission Handling
+        async function handlePasswordReset(e) {
+            e.preventDefault();
+            
+            const password = document.getElementById('new-password').value;
+            const confirm = document.getElementById('confirm-password').value;
+
+            if (password !== confirm) {
+                showAlert('As senhas digitadas não coincidem.', 'error');
+                return;
+            }
+
+            if (password.length < 6) {
+                showAlert('A senha precisa ter no mínimo 6 caracteres.', 'error');
+                return;
+            }
+
+            setLoading(true);
+
+            try {
+                const { data, error } = await supabaseClient.auth.updateUser({
+                    password: password
+                });
+
+                setLoading(false);
+
+                if (error) {
+                    showAlert(`Erro ao redefinir senha: ${error.message}`, 'error');
+                } else {
+                    showSuccessView();
+                }
+            } catch (err) {
+                setLoading(false);
+                showAlert('Falha inesperada ao comunicar com o Supabase.', 'error');
+            }
+        }
+
+        function setLoading(isLoading) {
+            const btn = document.getElementById('btn-submit');
+            const btnText = document.getElementById('btn-submit-text');
+            const spinner = document.getElementById('btn-submit-spinner');
+
+            btn.disabled = isLoading;
+            if (isLoading) {
+                btnText.innerText = 'Processando...';
+                spinner.classList.remove('hidden');
+            } else {
+                btnText.innerText = 'Atualizar Senha';
+                spinner.classList.add('hidden');
+            }
+        }
+
+        function showSuccessView() {
+            document.getElementById('view-form').classList.add('hidden');
+            document.getElementById('view-success').classList.remove('hidden');
+            showAlert('Sua senha foi atualizada com sucesso!', 'success');
+        }
+
+        // Alert Helper
+        function showAlert(msg, type = 'info') {
+            const container = document.getElementById('alert-container');
+            const message = document.getElementById('alert-message');
+            const icon = document.getElementById('alert-icon');
+
+            container.classList.remove('hidden', 'bg-red-500/10', 'text-red-400', 'border-red-500/20',
+                                        'bg-emerald-500/10', 'text-emerald-400', 'border-emerald-500/20',
+                                        'bg-blue-500/10', 'text-blue-400', 'border-blue-500/20');
+
+            if (type === 'error') {
+                container.classList.add('bg-red-500/10', 'text-red-400', 'border', 'border-red-500/20');
+                icon.className = 'fa-solid fa-circle-exclamation text-base mt-0.5';
+            } else if (type === 'success') {
+                container.classList.add('bg-emerald-500/10', 'text-emerald-400', 'border', 'border-emerald-500/20');
+                icon.className = 'fa-solid fa-circle-check text-base mt-0.5';
+            } else {
+                container.classList.add('bg-blue-500/10', 'text-blue-400', 'border', 'border-blue-500/20');
+                icon.className = 'fa-solid fa-circle-info text-base mt-0.5';
+            }
+
+            message.innerText = msg;
+        }
+    </script>
+</body>
+</html>
